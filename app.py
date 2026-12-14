@@ -11,12 +11,12 @@ from zipfile import BadZipFile, ZipFile
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / ".deps"))
-FIELDS = "player_id name department tier is_management gender generation".split()
+FIELDS = "player_id name department tier is_management gender generation xl".split()
 DEPARTMENTS = ("BCM", "TCSK", "TTKT", "DN")
 VALUES = {
     "department": DEPARTMENTS, "tier": tuple("12345"),
     "is_management": ("0", "1"), "gender": ("0", "1"),
-    "generation": tuple("12345678"),
+    "generation": tuple("12345678"), "xl": ("0", "1"),
 }
 TEAM_COUNT = 10
 
@@ -85,7 +85,7 @@ def import_roster(filename, data):
 def build_bounds(players, rules):
     bounds = {("size", ""): [0, len(players)]}
     for rule in rules:
-        if rule["type"] in ("same", "apart"):
+        if rule["type"] != "count":
             continue
         field, value = rule["field"], rule["value"]
         if (field, value) != ("size", "") and value not in VALUES.get(field, ()):
@@ -101,7 +101,7 @@ def build_bounds(players, rules):
     groups = []
     for (field, value), (low, high) in bounds.items():
         members = [i for i, player in enumerate(players) if field == "size" or player[field] == value]
-        label = "team size" if field == "size" else f"{field} = {value}"
+        label = {("size", ""): "team size", ("xl", "1"): "cute (xl = 1)"}.get((field, value), f"{field} = {value}")
         if low > high:
             raise ValueError(f"The minimum for {label} exceeds the maximum.")
         if not low * TEAM_COUNT <= len(members) <= high * TEAM_COUNT:
@@ -121,6 +121,15 @@ def draw(players, rules):
             if a is None or b is None or a == b:
                 raise ValueError("Select two different roster players for each pair rule.")
             pairs.append((a, b, rule["type"]))
+        elif rule["type"] == "apart_group":
+            a = ids.get(rule["a"])
+            department, generation = rule["department"], rule["generation"]
+            if a is None or department not in DEPARTMENTS or generation not in VALUES["generation"]:
+                raise ValueError("Select a roster player, department, and generation for each player group rule.")
+            pairs.extend(
+                (a, b, "apart") for b, player in enumerate(players)
+                if b != a and player["department"] == department and player["generation"] == generation
+            )
     from solver import solve
     return solve(len(players), groups, pairs)
 

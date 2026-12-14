@@ -20,7 +20,7 @@
         <input type="file" id="roster" accept=".csv,.xlsx" class="file-input">
         <p id="import-status" class="status" role="status">No roster loaded</p>
         <div class="links"><button type="button" class="link" id="demo">Load example</button><button type="button" class="link" id="template">Download template</button></div>
-        <details><summary>Required columns</summary><p class="columns">player_id, name, department, tier, is_management, gender, generation</p><p>Department and tier may be blank. Use 0 for female and 1 for male. Excel imports the first sheet.</p></details>
+        <details><summary>Required columns</summary><p class="columns">player_id, name, department, tier, is_management, gender, generation, xl</p><p>Department and tier may be blank. Use 0 for female and 1 for male. For xl, use 1 for cute and 0 otherwise. Excel imports the first sheet.</p></details>
       </section>
       <section class="panel generate" aria-labelledby="draw-title">
         <h2 id="draw-title">Generate draws</h2>
@@ -33,7 +33,7 @@
       <fieldset class="balance"><legend class="sr-only">Team sizes</legend><label><input id="balanced" type="checkbox" checked> Keep team sizes as even as possible</label><span id="size-note">Based on the roster size</span></fieldset>
       <div class="rule-head" aria-hidden="true"><span>Player group</span><span>Per team</span><span>Count</span><span></span></div>
       <div id="rules"></div>
-      <div class="actions"><button type="button" id="add-count">+ Add count rule</button><button type="button" id="add-pair">+ Add player pair</button></div>
+      <div class="actions"><button type="button" id="add-count">+ Add count rule</button><button type="button" id="add-pair">+ Add player pair</button><button type="button" id="add-group">+ Add player group rule</button></div>
     </section>
   </div>
   <section class="panel results" id="results" hidden aria-labelledby="results-title">

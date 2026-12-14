@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-const columns = ["player_id", "name", "department", "tier", "is_management", "gender", "generation"];
+const columns = ["player_id", "name", "department", "tier", "is_management", "gender", "generation", "xl"];
 const departments = ["BCM", "TCSK", "TTKT", "DN"];
 const range = n => Array.from({length: n}, (_, i) => String(i + 1));
 const groups = [
@@ -8,13 +8,14 @@ const groups = [
   ["is_management", "1", "Management"], ["is_management", "0", "Non-management"],
   ["gender", "0", "Female"], ["gender", "1", "Male"],
   ...range(8).map(v => ["generation", v, "Generation " + v]),
+  ["xl", "1", "Cute"], ["xl", "0", "XL = 0"],
   ["size", "", "Team size"],
 ];
 const countRule = (field, value, op = "min", count = 1) => ({type: "count", field, value, op, count});
 let rules = [
   ...range(5).map(v => countRule("tier", v, "exact")),
   ...departments.map(v => countRule("department", v)),
-  countRule("is_management", "1"), countRule("gender", "0"), countRule("generation", "8"),
+  countRule("is_management", "1"), countRule("gender", "0"), countRule("generation", "8"), countRule("xl", "1", "min", 2),
 ];
 let players = [];
 let draws = [];
@@ -52,7 +53,7 @@ function invalidate() {
 function renderRules() {
   const fragment = document.createDocumentFragment();
   for (const [index, rule] of rules.entries()) {
-    const row = make("div", undefined, rule.type === "count" ? "rule" : "rule pair");
+    const row = make("div", undefined, rule.type === "count" ? "rule" : rule.type === "apart_group" ? "rule pair group-rule" : "rule pair");
     const label = "Rule " + (index + 1) + " ";
     if (rule.type === "count") {
       const group = select(label + "player group", groups.map(([f, v, name]) => [f + ":" + v, name]), rule.field + ":" + rule.value, value => {
@@ -69,7 +70,14 @@ function renderRules() {
       row.append(group, op, count);
     } else {
       const choices = [["", "Select player"], ...players.map(p => [p.player_id, p.name + " (" + p.player_id + ")"])];
-      row.append(
+      if (rule.type === "apart_group") {
+        row.append(
+          make("span", "Different team from department + generation", "group-caption"),
+          select(label + "player", choices, rule.a, value => { rule.a = value; }),
+          select(label + "department", departments.map(v => [v, v]), rule.department, value => { rule.department = value; }),
+          select(label + "generation", range(8).map(v => [v, "Generation " + v]), rule.generation, value => { rule.generation = value; }),
+        );
+      } else row.append(
         select(label + "first player", choices, rule.a, value => { rule.a = value; }),
         select(label + "relationship", [["same", "Same team"], ["apart", "Different teams"]], rule.type, value => { rule.type = value; }),
         select(label + "second player", choices, rule.b, value => { rule.b = value; }),
@@ -89,6 +97,7 @@ function renderRules() {
   }
   $("rules").replaceChildren(fragment);
   $("add-pair").disabled = players.length < 2 || busy;
+  $("add-group").disabled = !players.length || busy;
 }
 
 function updateSize() {
@@ -104,7 +113,7 @@ function installRoster(newPlayers, name) {
   for (const rule of rules) {
     if (rule.type !== "count") {
       if (!ids.has(rule.a)) rule.a = "";
-      if (!ids.has(rule.b)) rule.b = "";
+      if (rule.type !== "apart_group" && !ids.has(rule.b)) rule.b = "";
     }
   }
   status("import-status", players.length + " players · " + name);
@@ -126,6 +135,7 @@ function lock(value) {
     control.disabled = value;
   }
   $("add-pair").disabled = value || players.length < 2;
+  $("add-group").disabled = value || !players.length;
   $("solve").disabled = value || !players.length;
 }
 
@@ -158,6 +168,7 @@ $("demo").addEventListener("click", () => {
     is_management: i < 10 ? "1" : "0",
     gender: i < 10 || i % 3 === 0 ? "0" : "1",
     generation: i >= 80 ? "8" : String(i % 7 + 1),
+    xl: i < 20 ? "1" : "0",
   }));
   installRoster(sample, "Example roster");
 });
@@ -182,6 +193,7 @@ $("balanced").addEventListener("change", () => { updateSize(); invalidate(); });
 for (const [id, create] of [
   ["add-count", () => countRule("department", "BCM")],
   ["add-pair", () => ({type: "same", a: "", b: ""})],
+  ["add-group", () => ({type: "apart_group", a: "", department: "BCM", generation: "1"})],
 ]) {
   $(id).addEventListener("click", () => {
     rules.push(create());
@@ -202,6 +214,7 @@ function renderDraw(index) {
       roster.filter(p => p.is_management === "1").length + " management",
       roster.filter(p => p.gender === "0").length + " female",
       roster.filter(p => p.generation === "8").length + " gen 8",
+      roster.filter(p => p.xl === "1").length + " cute",
     ];
     const list = make("ul");
     for (const p of roster) {
@@ -209,6 +222,7 @@ function renderDraw(index) {
       const labels = p.department ? [p.department] : [];
       if (p.tier) labels.push("Tier " + p.tier);
       if (p.is_management === "1") labels.push("Management");
+      if (p.xl === "1") labels.push("Cute");
       item.append(make("span", p.name), make("span", labels.join(" · "), "meta"));
       list.append(item);
     }
@@ -229,7 +243,11 @@ $("solve").addEventListener("click", async () => {
       status("solve-status", "Enter a whole number from 0 to 300 for rule " + (index + 1) + ".", true);
       return;
     }
-    if (rule.type !== "count" && (!rule.a || !rule.b || rule.a === rule.b)) {
+    if (rule.type === "apart_group" && !rule.a) {
+      status("solve-status", "Choose a player for rule " + (index + 1) + ".", true);
+      return;
+    }
+    if (["same", "apart"].includes(rule.type) && (!rule.a || !rule.b || rule.a === rule.b)) {
       status("solve-status", "Choose two different players for rule " + (index + 1) + ".", true);
       return;
     }
