@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: tournament-draw
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tournament Draw</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header class="mast"><div class="shell"><span class="mark" aria-hidden="true">▦</span><span>Tournament Draw</span></div></header>
+<main class="shell">
+  <div class="intro"><h1>Build your teams</h1><p>Upload your roster, set the rules, and compare feasible draws for 10 teams.</p></div>
+  <div class="workspace">
+    <aside class="sidebar">
+      <section class="panel" aria-labelledby="roster-title">
+        <h2 id="roster-title">Roster</h2>
+        <p>Import a CSV or Excel workbook (.xlsx).</p>
+        <label class="upload" for="roster">Choose roster file</label>
+        <input type="file" id="roster" accept=".csv,.xlsx" class="file-input">
+        <p id="import-status" class="status" role="status">No roster loaded</p>
+        <div class="links"><button type="button" class="link" id="demo">Load example</button><button type="button" class="link" id="template">Download template</button></div>
+        <details><summary>Required columns</summary><p class="columns">player_id, name, department, tier, is_management, gender, generation</p><p>Leave tier blank for untiered players. Use 0 for female and 1 for male. Excel imports the first sheet.</p></details>
+      </section>
+      <section class="panel generate" aria-labelledby="draw-title">
+        <h2 id="draw-title">Generate draws</h2>
+        <label class="count-label" for="draw-count">Number of draws</label>
+        <input type="number" id="draw-count" value="5" min="1" max="10">
+        <button type="button" class="primary" id="solve" disabled>Generate draws</button>
+        <p id="solve-status" class="status" role="status"></p>
+      </section>
+    </aside>
+    <section class="panel rules-panel" aria-labelledby="rules-title">
+      <div class="heading"><div><h2 id="rules-title">Team rules</h2><p>Every rule here must be satisfied in each draw.</p></div></div>
+      <fieldset class="balance"><legend class="sr-only">Team sizes</legend><label><input id="balanced" type="checkbox" checked> Keep team sizes as even as possible</label><span id="size-note">Based on the roster size</span></fieldset>
+      <div class="rule-head" aria-hidden="true"><span>Player group</span><span>Per team</span><span>Count</span><span></span></div>
+      <div id="rules"></div>
+      <div class="actions"><button type="button" id="add-count">+ Add count rule</button><button type="button" id="add-pair">+ Add player pair</button></div>
+    </section>
+  </div>
+  <section class="panel results" id="results" hidden aria-labelledby="results-title">
+    <div class="heading"><div><h2 id="results-title">Feasible draws</h2><p id="result-note"></p></div><button type="button" id="export">Download this draw</button></div>
+    <div id="draws" class="draw-nav" aria-label="Choose a draw"></div>
+    <div id="teams" class="teams"></div>
+  </section>
+</main>
+</body>
+</html>
