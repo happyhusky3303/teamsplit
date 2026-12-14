@@ -29,6 +29,10 @@ function make(tag, content, className) {
   return element;
 }
 
+function searchText(value) {
+  return value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d");
+}
+
 function select(label, options, value, update) {
   const wrapper = make("div", undefined, "search-select");
   const input = make("input");
@@ -44,8 +48,16 @@ function select(label, options, value, update) {
   input.setAttribute("aria-controls", list.id);
   input.setAttribute("aria-autocomplete", "list");
 
-  const placeholder = options.find(([id]) => id === "")?.[1] || "Search options";
-  const choices = options.filter(([id]) => id !== "");
+  const playerSearch = options.some(([id]) => id === "");
+  if (playerSearch) {
+    wrapper.classList.add("player-search");
+    input.id = list.id + "-input";
+    const caption = make("label", "Player name or ID");
+    caption.htmlFor = input.id;
+    wrapper.append(caption);
+  }
+  const placeholder = playerSearch ? "Type a player name" : "Search options";
+  const choices = options.filter(([id]) => id !== "").map(([id, name]) => [id, name, searchText(name)]);
   let filtered = [];
   let active = -1;
 
@@ -79,8 +91,8 @@ function select(label, options, value, update) {
   }
 
   function show(query = "") {
-    const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
-    filtered = choices.filter(([, name]) => terms.every(term => name.toLowerCase().includes(term)));
+    const terms = searchText(query).trim().split(/\s+/).filter(Boolean);
+    filtered = choices.filter(([, , searchName]) => terms.every(term => searchName.includes(term)));
     list.replaceChildren(...filtered.map(([id, name], index) => {
       const option = make("div", name, "search-option");
       option.id = list.id + "-" + index;
@@ -97,7 +109,10 @@ function select(label, options, value, update) {
     mark(filtered.length ? 0 : -1);
   }
 
-  input.addEventListener("focus", () => input.select());
+  input.addEventListener("focus", () => {
+    input.select();
+    if (playerSearch) show();
+  });
   input.addEventListener("click", () => {
     if (list.hidden) {
       input.select();
@@ -107,6 +122,7 @@ function select(label, options, value, update) {
   input.addEventListener("input", () => show(input.value));
   input.addEventListener("blur", restore);
   input.addEventListener("keydown", event => {
+    if (event.isComposing) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       if (list.hidden) {
@@ -162,7 +178,7 @@ function renderRules() {
       count.addEventListener("input", () => { rule.count = count.value; invalidate(); });
       row.append(group, op, count);
     } else {
-      const choices = [["", "Select player"], ...players.map(p => [p.player_id, p.name + " (" + p.player_id + ")"])];
+      const choices = [["", "Type a player name"], ...players.map(p => [p.player_id, p.name + " (" + p.player_id + ")"])];
       if (rule.type === "apart_group") {
         row.append(
           make("span", "Different team from department + generation", "group-caption"),
