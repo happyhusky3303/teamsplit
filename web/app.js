@@ -30,12 +30,105 @@ function make(tag, content, className) {
 }
 
 function select(label, options, value, update) {
-  const input = make("select");
+  const wrapper = make("div", undefined, "search-select");
+  const input = make("input");
+  const list = make("div", undefined, "search-options");
+  list.id = label.replaceAll(" ", "-") + "-options";
+  list.setAttribute("role", "listbox");
+  list.setAttribute("aria-label", label);
+  input.type = "text";
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  input.setAttribute("role", "combobox");
   input.setAttribute("aria-label", label);
-  for (const [id, name] of options) input.add(new Option(name, id));
-  input.value = value;
-  input.addEventListener("change", () => { update(input.value); invalidate(); });
-  return input;
+  input.setAttribute("aria-controls", list.id);
+  input.setAttribute("aria-autocomplete", "list");
+
+  const placeholder = options.find(([id]) => id === "")?.[1] || "Search options";
+  const choices = options.filter(([id]) => id !== "");
+  let filtered = [];
+  let active = -1;
+
+  function restore() {
+    list.hidden = true;
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+    input.value = choices.find(([id]) => id === value)?.[1] || "";
+    input.placeholder = placeholder;
+  }
+
+  function choose(id) {
+    value = id;
+    restore();
+    input.select();
+    update(id);
+    invalidate();
+  }
+
+  function mark(index, scroll = false) {
+    if (active >= 0) list.children[active]?.classList.remove("active");
+    active = index;
+    const option = list.children[active];
+    if (!option || active < 0) {
+      input.removeAttribute("aria-activedescendant");
+      return;
+    }
+    option.classList.add("active");
+    input.setAttribute("aria-activedescendant", option.id);
+    if (scroll) option.scrollIntoView({block: "nearest"});
+  }
+
+  function show(query = "") {
+    const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    filtered = choices.filter(([, name]) => terms.every(term => name.toLowerCase().includes(term)));
+    list.replaceChildren(...filtered.map(([id, name], index) => {
+      const option = make("div", name, "search-option");
+      option.id = list.id + "-" + index;
+      option.setAttribute("role", "option");
+      option.setAttribute("aria-selected", String(id === value));
+      option.addEventListener("pointerdown", event => event.preventDefault());
+      option.addEventListener("click", () => choose(id));
+      return option;
+    }));
+    active = -1;
+    list.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+    if (!filtered.length) list.append(make("div", "No matches", "search-empty"));
+    mark(filtered.length ? 0 : -1);
+  }
+
+  input.addEventListener("focus", () => input.select());
+  input.addEventListener("click", () => {
+    if (list.hidden) {
+      input.select();
+      show();
+    }
+  });
+  input.addEventListener("input", () => show(input.value));
+  input.addEventListener("blur", restore);
+  input.addEventListener("keydown", event => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (list.hidden) {
+        show();
+        return;
+      }
+      if (filtered.length) {
+        const direction = event.key === "ArrowDown" ? 1 : -1;
+        mark((active + direction + filtered.length) % filtered.length, true);
+      }
+    } else if (event.key === "Enter" && !list.hidden && active >= 0) {
+      event.preventDefault();
+      choose(filtered[active][0]);
+    } else if (event.key === "Escape" && !list.hidden) {
+      event.preventDefault();
+      restore();
+      input.select();
+    }
+  });
+  wrapper.append(input, list);
+  restore();
+  return wrapper;
 }
 
 function status(id, message, error = false) {
@@ -90,7 +183,7 @@ function renderRules() {
       rules.splice(index, 1);
       invalidate();
       renderRules();
-      ($("rules").children[Math.min(index, rules.length - 1)]?.querySelector("select") || $("add-count")).focus();
+      ($("rules").children[Math.min(index, rules.length - 1)]?.querySelector("[role=combobox]") || $("add-count")).focus();
     });
     row.append(remove);
     fragment.append(row);
@@ -131,7 +224,7 @@ async function post(path, body) {
 
 function lock(value) {
   busy = value;
-  for (const control of document.querySelectorAll("#rules input, #rules select, #rules button, #balanced, #roster, #demo, #add-count")) {
+  for (const control of document.querySelectorAll("#rules input, #rules button, #balanced, #roster, #demo, #add-count")) {
     control.disabled = value;
   }
   $("add-pair").disabled = value || players.length < 2;
@@ -199,7 +292,7 @@ for (const [id, create] of [
     rules.push(create());
     invalidate();
     renderRules();
-    $("rules").lastElementChild.querySelector("select").focus();
+    $("rules").lastElementChild.querySelector("[role=combobox]").focus();
   });
 }
 
