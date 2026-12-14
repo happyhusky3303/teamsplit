@@ -1,10 +1,30 @@
-import os
-import time
-
 from ortools.sat.python import cp_model
 
 
-def solve(player_count, groups, pairs, requested):
+DRAW_DISPLAY_LIMIT = 50
+SEARCH_SECONDS = 15
+
+
+class DrawCounter(cp_model.CpSolverSolutionCallback):
+    def __init__(self, assignment, team_count):
+        super().__init__()
+        self.assignment = assignment
+        self.team_count = team_count
+        self.count = 0
+        self.draws = []
+
+    def on_solution_callback(self):
+        self.count += 1
+        if len(self.draws) >= DRAW_DISPLAY_LIMIT:
+            return
+        teams = [[] for _ in range(self.team_count)]
+        for player, row in enumerate(self.assignment):
+            team = next(i for i, variable in enumerate(row) if self.boolean_value(variable))
+            teams[team].append(player)
+        self.draws.append(teams)
+
+
+def solve(player_count, groups, pairs):
     team_count = 10
     model = cp_model.CpModel()
     assignment = [
@@ -42,31 +62,16 @@ def solve(player_count, groups, pairs, requested):
             model.add(earlier <= later)
 
     solver = cp_model.CpSolver()
-    solver.parameters.num_search_workers = min(8, os.cpu_count() or 1)
-    deadline = time.monotonic() + 15
-    draws = []
-    status = "limit"
-    while len(draws) < requested:
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            break
-        solver.parameters.max_time_in_seconds = remaining
-        result = solver.solve(model)
-        if result == cp_model.INFEASIBLE:
-            status = "exhausted" if draws else "infeasible"
-            break
-        if result == cp_model.MODEL_INVALID:
-            raise ValueError("The solver could not run this model: " + model.validate())
-        if result not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
-            break
-        teams = [[] for _ in range(team_count)]
-        selected = []
-        for player, row in enumerate(assignment):
-            team = next(i for i, variable in enumerate(row) if solver.boolean_value(variable))
-            teams[team].append(player)
-            selected.append(row[team])
-        draws.append(teams)
-        model.add(sum(selected) <= player_count - 1)
-    if len(draws) == requested:
-        status = "complete"
-    return {"draws": draws, "status": status}
+    # Single-worker enumeration visits each canonical draw once.
+    solver.parameters.enumerate_all_solutions = True
+    solver.parameters.num_search_workers = 1
+    solver.parameters.max_time_in_seconds = SEARCH_SECONDS
+    counter = DrawCounter(assignment, team_count)
+    result = solver.solve(model, counter)
+    if result == cp_model.MODEL_INVALID:
+        raise ValueError("The solver could not run this model: " + model.validate())
+    return {
+        "draws": counter.draws,
+        "count": counter.count,
+        "complete": result in (cp_model.OPTIMAL, cp_model.INFEASIBLE),
+    }

@@ -122,7 +122,7 @@ async function post(path, body) {
 
 function lock(value) {
   busy = value;
-  for (const control of document.querySelectorAll("#rules input, #rules select, #rules button, #balanced, #roster, #demo, #add-count, #draw-count")) {
+  for (const control of document.querySelectorAll("#rules input, #rules select, #rules button, #balanced, #roster, #demo, #add-count")) {
     control.disabled = value;
   }
   $("add-pair").disabled = value || players.length < 2;
@@ -179,7 +179,6 @@ function download(name, rows) {
 
 $("template").addEventListener("click", () => download("roster-template.csv", [columns]));
 $("balanced").addEventListener("change", () => { updateSize(); invalidate(); });
-$("draw-count").addEventListener("input", invalidate);
 for (const [id, create] of [
   ["add-count", () => countRule("department", "BCM")],
   ["add-pair", () => ({type: "same", a: "", b: ""})],
@@ -207,7 +206,7 @@ function renderDraw(index) {
     const list = make("ul");
     for (const p of roster) {
       const item = make("li");
-      const labels = [p.department];
+      const labels = p.department ? [p.department] : [];
       if (p.tier) labels.push("Tier " + p.tier);
       if (p.is_management === "1") labels.push("Management");
       item.append(make("span", p.name), make("span", labels.join(" · "), "meta"));
@@ -225,10 +224,6 @@ $("export").addEventListener("click", () => download("tournament-draw-" + (activ
 
 $("solve").addEventListener("click", async () => {
   invalidate();
-  if (!$("draw-count").reportValidity() || !$("draw-count").value) {
-    status("solve-status", "Choose a draw count from 1 to 10.", true);
-    return;
-  }
   for (const [index, rule] of rules.entries()) {
     if (rule.type === "count" && (rule.count === "" || !Number.isInteger(Number(rule.count)) || rule.count < 0 || rule.count > 300)) {
       status("solve-status", "Enter a whole number from 0 to 300 for rule " + (index + 1) + ".", true);
@@ -247,14 +242,17 @@ $("solve").addEventListener("click", async () => {
   lock(true);
   status("solve-status", "Searching for feasible draws…");
   try {
-    const result = await post("/solve", {players, rules: activeRules, count: $("draw-count").value});
+    const result = await post("/solve", {players, rules: activeRules});
     draws = result.draws;
     if (!draws.length) {
-      status("solve-status", result.status === "infeasible" ? "No feasible draw exists with these rules." : "Time limit reached before a feasible draw was found.", true);
+      status("solve-status", result.complete ? "0 feasible draws." : "Time limit reached before a feasible draw was found.", true);
       return;
     }
-    const message = draws.length + " distinct " + (draws.length === 1 ? "draw found." : "draws found.");
-    const detail = result.status === "limit" ? " The search reached its time limit." : result.status === "exhausted" ? " All feasible draws have been found." : "";
+    const total = result.count.toLocaleString();
+    const message = (result.complete ? total : "At least " + total) +
+      (result.count === 1 ? " feasible draw." : " feasible draws.");
+    const display = result.count > draws.length ? " Showing the first " + draws.length + "." : "";
+    const detail = display + (result.complete ? "" : " The search reached its time limit.");
     status("solve-status", message + detail);
     $("result-note").textContent = message + detail;
     $("draws").replaceChildren(...draws.map((_, i) => {

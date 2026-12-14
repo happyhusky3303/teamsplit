@@ -35,8 +35,7 @@ details {border-top:1px solid var(--line);padding-top:10px;font-size:.875rem}
 details p {margin-top:7px}
 .columns {overflow-wrap:anywhere;font-family:Consolas,monospace}
 .generate {background:var(--wash)}
-.count-label {display:block;margin-top:12px;font-size:.9rem}
-#draw-count {width:75px;margin:3px 0 12px}
+.generate .primary {margin-top:12px}
 .primary {display:block;width:100%;color:white;background:var(--green);border-color:var(--green)}
 .primary:hover:not(:disabled) {background:var(--deep)}
 .balance {display:flex;justify-content:space-between;gap:6px 15px;flex-wrap:wrap;margin:15px 0 14px;padding:10px 12px;border:0;border-radius:7px;background:var(--wash);font-size:.9rem}

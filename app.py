@@ -46,7 +46,7 @@ def validate_players(players):
     for number, player in enumerate(players, start=2):
         for field in FIELDS:
             value = player.get(field, "")
-            if field == "tier" and value == "":
+            if field in ("tier", "department") and value == "":
                 continue
             if not value or (field in VALUES and value not in VALUES[field]):
                 raise ValueError(f"Roster row {number} has an invalid {field} value.")
@@ -110,9 +110,8 @@ def build_bounds(players, rules):
     return groups
 
 
-def draw(players, rules, count):
+def draw(players, rules):
     validate_players(players)
-    count = max(1, min(10, int(count)))
     groups = build_bounds(players, rules)
     ids = {p["player_id"]: i for i, p in enumerate(players)}
     pairs = []
@@ -123,7 +122,7 @@ def draw(players, rules, count):
                 raise ValueError("Select two different roster players for each pair rule.")
             pairs.append((a, b, rule["type"]))
     from solver import solve
-    return solve(len(players), groups, pairs, count)
+    return solve(len(players), groups, pairs)
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -149,7 +148,7 @@ class Handler(SimpleHTTPRequestHandler):
             if self.path == "/import":
                 result = {"players": import_roster(body["name"], base64.b64decode(body["data"], validate=True))}
             elif self.path == "/solve":
-                result = draw(body["players"], body["rules"], body["count"])
+                result = draw(body["players"], body["rules"])
             else:
                 self.send_error(404)
                 return

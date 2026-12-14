@@ -20,12 +20,10 @@
         <input type="file" id="roster" accept=".csv,.xlsx" class="file-input">
         <p id="import-status" class="status" role="status">No roster loaded</p>
         <div class="links"><button type="button" class="link" id="demo">Load example</button><button type="button" class="link" id="template">Download template</button></div>
-        <details><summary>Required columns</summary><p class="columns">player_id, name, department, tier, is_management, gender, generation</p><p>Leave tier blank for untiered players. Use 0 for female and 1 for male. Excel imports the first sheet.</p></details>
+        <details><summary>Required columns</summary><p class="columns">player_id, name, department, tier, is_management, gender, generation</p><p>Department and tier may be blank. Use 0 for female and 1 for male. Excel imports the first sheet.</p></details>
       </section>
       <section class="panel generate" aria-labelledby="draw-title">
         <h2 id="draw-title">Generate draws</h2>
-        <label class="count-label" for="draw-count">Number of draws</label>
-        <input type="number" id="draw-count" value="5" min="1" max="10">
         <button type="button" class="primary" id="solve" disabled>Generate draws</button>
         <p id="solve-status" class="status" role="status"></p>
       </section>
